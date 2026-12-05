@@ -120,3 +120,13 @@ EOF
     # enable
     rc-update add $1 default
 }
+
+restart_core_checked() {
+    if [[ $is_systemd ]]; then
+        systemctl restart "$is_core" && systemctl is-active --quiet "$is_core"
+    elif [[ $is_openrc ]]; then
+        rc-service "$is_core" restart && rc-service "$is_core" status >/dev/null
+    else
+        return 1
+    fi
+}
