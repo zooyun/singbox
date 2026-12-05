@@ -1,7 +1,6 @@
 #!/bin/bash
 
-author=233boy
-# github=https://github.com/233boy/sing-box
+author=zooyun
 
 # bash fonts colors
 red='\e[31m'
@@ -70,7 +69,7 @@ is_conf_dir=$is_core_dir/conf
 is_log_dir=/var/log/$is_core
 is_sh_bin=/usr/local/bin/$is_core
 is_sh_dir=$is_core_dir/sh
-is_sh_repo=$author/$is_core
+is_sh_repo=zooyun/singbox
 is_pkg="wget tar bash"
 # Alpine: gcompat provides glibc compatibility for prebuilt binaries
 [[ $cmd =~ apk ]] && is_pkg="$is_pkg gcompat jq"
@@ -131,6 +130,7 @@ show_help() {
     echo -e "  -l, --local-install             本地获取安装脚本, 使用当前目录"
     echo -e "  -p, --proxy <addr>              使用代理下载, e.g., -p http://127.0.0.1:2333"
     echo -e "  -v, --core-version <ver>        自定义 $is_core_name 版本, e.g., -v v1.8.13"
+    echo -e "  --upgrade-script [ref]         只迁移或更新脚本，保留配置及内核"
     echo -e "  -h, --help                      显示此帮助界面\n"
 
     exit 0
@@ -177,7 +177,7 @@ download() {
         is_ok=$is_core_ok
         ;;
     sh)
-        link=https://github.com/${is_sh_repo}/releases/latest/download/code.tar.gz
+        link=https://github.com/${is_sh_repo}/archive/refs/heads/main.tar.gz
         name="$is_core_name 脚本"
         tmpfile=$tmpsh
         is_ok=$is_sh_ok
@@ -191,8 +191,9 @@ download() {
     esac
 
     [[ $link ]] && {
+        [[ $proxy ]] && export https_proxy=$proxy
         msg warn "下载 ${name} > ${link}"
-        if _wget -t 3 -q -c $link -O $tmpfile; then
+        if wget -t 3 -q -c "$link" -O "$tmpfile"; then
             mv -f $tmpfile $is_ok
         fi
     }
@@ -310,12 +311,50 @@ exit_and_del_tmpdir() {
     exit
 }
 
+# Replace only the management scripts, including when migrating an existing installation.
+upgrade_script() (
+    local ref=${1:-main} link staging file
+    [[ $# -le 1 && -d $is_sh_dir && -f $is_sh_bin ]] || err "未找到可迁移的 sing-box 安装。"
+    if [[ $ref == main ]]; then
+        link=https://github.com/$is_sh_repo/archive/refs/heads/main.tar.gz
+    elif [[ $ref =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+        link=https://github.com/$is_sh_repo/archive/refs/tags/$ref.tar.gz
+    else
+        err "脚本版本应为 main 或版本标签，如 v1.21。"
+    fi
+    staging=$(mktemp -d "$is_core_dir/.script-update.XXXXXXXX") || return 1
+    trap 'rm -rf -- "$staging"' EXIT
+    mkdir "$staging/new" || return 1
+    wget -t 3 -q "$link" -O "$staging/code.tar.gz" ||
+        err "无法从 $is_sh_repo 下载脚本。"
+    tar zxf "$staging/code.tar.gz" --strip-components 1 -C "$staging/new" ||
+        err "无法解包脚本。"
+    for file in install.sh sing-box.sh src/init.sh src/core.sh src/socks5.sh; do
+        [[ -s $staging/new/$file ]] && bash -n "$staging/new/$file" ||
+            err "脚本更新包不完整：$file"
+    done
+    chmod +x "$staging/new/$is_core.sh" || return 1
+    mv -- "$is_sh_dir" "$staging/previous" || return 1
+    if ! mv -- "$staging/new" "$is_sh_dir"; then
+        if ! mv -- "$staging/previous" "$is_sh_dir"; then
+            trap - EXIT
+            err "脚本恢复失败，原脚本位于 $staging/previous"
+        fi
+        err "无法替换脚本，已恢复原版本。"
+    fi
+    printf '%s\n' "已更新 zooyun/singbox 管理脚本（$ref），配置和内核已保留。"
+)
+
 # main
 main() {
+    if [[ $1 == --upgrade-script ]]; then
+        upgrade_script "${@:2}"
+        return
+    fi
 
     # check old version
     [[ -f $is_sh_bin && -d $is_core_dir/bin && -d $is_sh_dir && -d $is_conf_dir ]] && {
-        err "检测到脚本已安装, 如需重装请使用${green} ${is_core} reinstall ${none}命令."
+        err "检测到脚本已安装。请使用 --upgrade-script 迁移或更新管理脚本。"
     }
 
     # check parameters
@@ -408,7 +447,7 @@ main() {
     if [[ $local_install ]]; then
         cp -rf $PWD/* $is_sh_dir
     else
-        tar zxf $is_sh_ok -C $is_sh_dir
+        tar zxf "$is_sh_ok" --strip-components 1 -C "$is_sh_dir" || exit_and_del_tmpdir
     fi
 
     # create core bin dir

@@ -1,7 +1,6 @@
 #!/bin/bash
 
-author=233boy
-# github=https://github.com/233boy/sing-box
+author=zooyun
 
 # bash fonts colors
 red='\e[31m'
@@ -83,7 +82,7 @@ is_conf_dir=$is_core_dir/conf
 is_log_dir=/var/log/$is_core
 is_sh_bin=/usr/local/bin/$is_core
 is_sh_dir=$is_core_dir/sh
-is_sh_repo=$author/$is_core
+is_sh_repo=zooyun/singbox
 is_pkg="wget unzip tar qrencode bash"
 is_config_json=$is_core_dir/config.json
 is_caddy_bin=/usr/local/bin/caddy
@@ -91,6 +90,19 @@ is_caddy_dir=/etc/caddy
 is_caddy_repo=caddyserver/caddy
 is_caddyfile=$is_caddy_dir/Caddyfile
 is_caddy_conf=$is_caddy_dir/$author
+# Keep using the existing managed Caddy include after an in-place script upgrade.
+if [[ -r $is_caddyfile && ! -d $is_caddy_conf ]]; then
+    old_caddy_conf=$(awk -v root="$is_caddy_dir/" '
+        $1 == "import" && index($2, root) == 1 && $2 ~ /\/\*\.conf$/ {
+            path = substr($2, length(root) + 1)
+            if (path ~ /^[A-Za-z0-9_-]+\/\*\.conf$/ && path != "sites/*.conf") {
+                sub(/\/\*\.conf$/, "", path)
+                print root path
+                exit
+            }
+        }' "$is_caddyfile")
+    [[ -d $old_caddy_conf ]] && is_caddy_conf=$old_caddy_conf
+fi
 is_systemd=$(type -P systemctl)
 is_openrc=$(type -P rc-service)
 if [[ $is_systemd ]]; then
@@ -133,5 +145,5 @@ if [[ -f $is_caddy_bin && -d $is_caddy_dir && $is_caddy_service ]]; then
 fi
 
 load core.sh
-[[ ! $args ]] && args=main
-main $args
+[[ ${#args[@]} -eq 0 ]] && args=(main)
+main "${args[@]}"
