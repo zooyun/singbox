@@ -83,6 +83,7 @@ change_list=(
     "更改 SNI (serverName)"
     "更改伪装网站"
     "更改用户名 (Username)"
+    "添加／修改 SOCKS5 落地"
 )
 servername_list=(
     www.amazon.com
@@ -343,9 +344,13 @@ create() {
             return
         }
         # Preserve the landing settings when a managed Reality inbound is rebuilt or renamed.
-        if [[ $is_config_file ]] && jq -e 'any(.outbounds[]?; .tag == "zooyun-socks5")' \
-            "$is_conf_dir/$is_config_file" >/dev/null 2>&1; then
+        local landing_tag
+        if [[ $is_config_file ]]; then
             load socks5.sh
+            landing_tag=$(socks5_existing_tag "$is_conf_dir/$is_config_file") ||
+                { err "无法读取现有入站配置。"; return 1; }
+        fi
+        if [[ $landing_tag ]]; then
             socks5_replace_inbound "$is_conf_dir/$is_config_file" "$is_json_file" "$is_new_json" ||
                 { err "无法重建已绑定 SOCKS5 的入站。切换协议前请先解除绑定。"; return 1; }
         else
@@ -361,7 +366,9 @@ create() {
             create caddy $net
         }
         # restart core
-        manage restart &
+        if [[ ! $landing_tag ]]; then
+            manage restart &
+        fi
         ;;
     client)
         is_tls=tls
@@ -645,6 +652,10 @@ change() {
         [[ ! $is_socks_user ]] && err "($is_config_file) 不支持更改用户名 (Username)."
         ask string is_socks_user "请输入新用户名 (Username):"
         add $net
+        ;;
+    13)
+        load socks5.sh
+        socks5_command set "$is_config_file"
         ;;
     esac
 }
@@ -1443,7 +1454,7 @@ info() {
         ;;
     reality)
         is_color=41
-        is_can_change=(0 1 5 9 10)
+        is_can_change=(0 1 5 9 10 13)
         is_info_show=(0 1 2 3 15 4 8 16 17 18)
         is_flow=xtls-rprx-vision
         is_net_type=tcp
