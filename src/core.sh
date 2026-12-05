@@ -44,6 +44,7 @@ mainmenu=(
     "帮助"
     "其他"
     "关于"
+    "SOCKS5 落地"
 )
 info_list=(
     "协议 (protocol)"
@@ -158,17 +159,11 @@ get_pbk() {
 }
 
 show_list() {
-    PS3=''
-    COLUMNS=1
-    select i in "$@"; do echo; done &
-    wait
-    # i=0
-    # for v in "$@"; do
-    #     ((i++))
-    #     echo "$i) $v"
-    # done
-    # echo
-
+    local option number=1 count=$#
+    for option in "$@"; do
+        printf '%*d) %s\n' "${#count}" "$number" "$option" >&2
+        number=$((number + 1))
+    done
 }
 
 is_test() {
@@ -272,9 +267,6 @@ ask() {
         read REPLY
         [[ ! $REPLY && $is_emtpy_exit ]] && exit
         [[ ! $REPLY && $is_default_arg ]] && export $is_ask_set=$is_default_arg && break
-        [[ "$REPLY" == "${is_str}2${is_get}3${is_opt}3" && $is_ask_set == 'is_main_pick' ]] && {
-            msg "\n${is_get}2${is_str}3${is_msg}3b${is_tmp}o${is_opt}y\n" && exit
-        }
         if [[ ! $is_tmp_list ]]; then
             [[ $(grep port <<<$is_ask_set) ]] && {
                 [[ ! $(is_test port "$REPLY") ]] && {
@@ -1662,6 +1654,10 @@ is_main_menu() {
         load help.sh
         about
         ;;
+    11)
+        load socks5.sh
+        socks5_menu
+        ;;
     esac
 }
 
@@ -1733,7 +1729,11 @@ main() {
         ;;
     socks5)
         load socks5.sh
-        socks5_command "${@:2}"
+        if [[ $# -eq 1 ]]; then
+            socks5_menu
+        else
+            socks5_command "${@:2}"
+        fi
         ;;
     dns)
         load dns.sh

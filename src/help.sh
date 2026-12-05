@@ -40,6 +40,7 @@ show_help() {
             "   new [name] [...]                                更改协议"
             "   web [name] [domain]                             更改伪装网站\n"
             "进阶:"
+            "   socks5                                         打开 SOCKS5 落地菜单"
             "   socks5 set 入站 [B地址 端口]                   设置并启用单个 SOCKS5 落地"
             "   socks5 {on|off|status|test|remove} 入站         管理 SOCKS5 落地"
             "   dns [...]                                       设置 DNS"

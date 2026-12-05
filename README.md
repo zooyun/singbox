@@ -2,6 +2,12 @@
 
 # 安装和更新
 
+新 VPS 如只需要一个 VLESS+Reality 入站和一个 SOCKS5 落地，请用 root 运行以下命令。安装完成后会提示输入 B 的地址、端口和可选认证。
+
+```sh
+wget -qO deploy-singbox.sh https://raw.githubusercontent.com/zooyun/singbox/main/deploy-singbox.sh && sh deploy-singbox.sh
+```
+
 新安装，在 VPS A 上以 root 运行：
 
 ```bash
@@ -21,7 +27,9 @@ bash install.sh --upgrade-script
 
 # SOCKS5 落地
 
-在 VPS A 上运行 `sing-box info` 获取已有 VLESS+Reality 入站的完整文件名。以下示例把经过该入站的 TCP 和 UDP 流量都发给 B 上的 SOCKS5 服务。
+在 VPS A 上运行 `sing-box`，选择「SOCKS5 落地」→「添加或更换 B」，再按提示填写地址、端口和可选认证。也可以运行 `sing-box socks5` 直接打开此菜单。
+
+如需使用完整命令，在 VPS A 上运行 `sing-box info` 获取已有 VLESS+Reality 入站的完整文件名。以下示例把经过该入站的 TCP 和 UDP 流量都发给 B 上的 SOCKS5 服务。
 
 ```bash
 sing-box socks5 set VLESS-REALITY-443.json b.example.net 1080

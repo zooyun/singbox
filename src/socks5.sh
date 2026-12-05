@@ -100,6 +100,52 @@ socks5_replace_inbound() (
     fi
 )
 
+socks5_inbound_tag() {
+    jq -er '.inbounds | select(length == 1) | .[0]
+        | select(.type == "vless" and .tls.reality.enabled == true) | .tag | strings | select(length > 0)' "$1"
+}
+
+socks5_menu() {
+    local action choice file inbound
+    local -a inbounds=()
+    local PS3='选择 SOCKS5 落地操作：'
+    select choice in "添加或更换 B" "查看状态" "测试出口 IP" "启用" "关闭" "删除落地设置" "退出"; do
+        case $choice in
+            "添加或更换 B") action=set ;;
+            "查看状态") action=status ;;
+            "测试出口 IP") action=test ;;
+            "启用") action=on ;;
+            "关闭") action=off ;;
+            "删除落地设置") action=remove ;;
+            "退出") return 0 ;;
+            *) continue ;;
+        esac
+        break
+    done
+    [[ $action ]] || return 0
+
+    for file in "$is_conf_dir"/*.json; do
+        [[ -f $file && ! -L $file ]] || continue
+        if socks5_inbound_tag "$file" >/dev/null 2>&1; then
+            inbounds+=("${file##*/}")
+        fi
+    done
+    case ${#inbounds[@]} in
+        0) err "没有可绑定的 VLESS+Reality 入站。请先添加配置。" ;;
+        1) inbound=${inbounds[0]} ;;
+        *)
+            PS3='选择 VLESS+Reality 入站：'
+            select inbound in "${inbounds[@]}" "取消"; do
+                [[ $inbound == "取消" ]] && return 0
+                [[ $inbound ]] && break
+            done
+            [[ $inbound ]] || return 0
+            ;;
+    esac
+
+    socks5_command "$action" "$inbound"
+}
+
 socks5_command() (
     umask 077
     set +x
@@ -121,8 +167,7 @@ socks5_command() (
         flock -x "$socks5_lock" || return 1
     fi
     [[ -f $file && ! -L $file ]] || err "找不到入站配置：$name"
-    inbound=$(jq -er '.inbounds | select(length == 1) | .[0]
-        | select(.type == "vless" and .tls.reality.enabled == true) | .tag | strings | select(length > 0)' "$file") ||
+    inbound=$(socks5_inbound_tag "$file") ||
         err "只可绑定单个 VLESS+Reality 入站：$name"
 
     if [[ $action == set ]]; then
