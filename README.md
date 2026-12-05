@@ -27,7 +27,9 @@ bash install.sh --upgrade-script
 
 # SOCKS5 落地
 
-在 VPS A 上运行 `sing-box info` 获取已有 VLESS+Reality 入站的完整文件名。以下示例把经过该入站的 TCP 和 UDP 流量都发给 B 上的 SOCKS5 服务。
+在 VPS A 上运行 `sing-box`，选择「SOCKS5 落地」→「添加或更换 B」，再按提示填写地址、端口和可选认证。也可以运行 `sing-box socks5` 直接打开此菜单。
+
+如需使用完整命令，在 VPS A 上运行 `sing-box info` 获取已有 VLESS+Reality 入站的完整文件名。以下示例把经过该入站的 TCP 和 UDP 流量都发给 B 上的 SOCKS5 服务。
 
 ```bash
 sing-box socks5 set VLESS-REALITY-443.json b.example.net 1080

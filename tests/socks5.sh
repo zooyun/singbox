@@ -55,6 +55,10 @@ fixture() {
         outbounds:[{type:"direct"}, {type:"direct",tag:("public_key_" + $pub + "_" + $tag)}]
     }'
 }
+# Both menu entry points can exit without needing an inbound.
+output=$(printf '11\n7\n' | main main 2>&1)
+[[ $output == *"SOCKS5 落地"* && $output == *"添加或更换 B"* ]]
+printf '1\n' | main socks5 > /dev/null 2>&1 && err "Expected no-inbound failure."
 fixture "$first" 28443 > "$is_conf_dir/$first"
 fixture "$second" 28444 > "$is_conf_dir/$second"
 
@@ -71,10 +75,13 @@ EOF
 reject main socks5 set "$first" landing.example 1080 <<< ""
 cmp "$is_core_dir/initial" "$is_conf_dir/$first"
 rm "$is_conf_dir/00-precedence.json"
-printf 'test\np//a"ss\\word\n' | main socks5 set "$first" landing.example 01080
+# Select the first Reality inbound through the main menu and provide B's credentials.
+printf '11\n1\n1\nlanding.example\n01080\ntest\np//a"ss\\word\n' | main main
 status=$(main socks5 status "$first")
 [[ $status == *已启用* && $status == *landing.example* && $status != *test:* ]]
-main socks5 test "$first" | grep -q '192.0.2.20'
+printf '3\n1\n' | main socks5 | grep -q '192.0.2.20'
+printf '6\n3\n' | main socks5
+main socks5 status "$first" | grep -q 已启用
 jq -e --arg tag "$first" '.route.rules[0].inbound == [$tag] and .outbounds[-1].domain_resolver == "zooyun-socks5-local"
     and (.outbounds[-1].password == "p//a\"ss\\word")' "$is_conf_dir/$first" >/dev/null
 reject main socks5 set "$second" landing.example 1080 <<< ""

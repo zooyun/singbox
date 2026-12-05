@@ -4,7 +4,7 @@ set -eu
 umask 077
 
 repo=zooyun/singbox
-release=0cdf9f37ebfb30beae2cd65a6389070136ebcf12
+bootstrap_commit=0cdf9f37ebfb30beae2cd65a6389070136ebcf12
 manager=/usr/local/bin/sing-box
 config_dir=/etc/sing-box
 deployed_port=$config_dir/.zooyun-deploy-port
@@ -65,16 +65,13 @@ if [ "$fresh" -eq 1 ]; then
     temp_dir=$(mktemp -d)
     trap 'rm -rf -- "$temp_dir"' 0
     wget -qO "$temp_dir/upstream-install.sh" \
-        "https://raw.githubusercontent.com/$repo/$release/install.sh" ||
+        "https://raw.githubusercontent.com/$repo/$bootstrap_commit/install.sh" ||
         fail "无法从 GitHub 下载 $repo 的安装脚本。"
 
-    # Keep the fork installer and package on the same commit, with Reality as the first inbound.
-    [ "$(grep -Fxc '    add hy2' "$temp_dir/upstream-install.sh")" -eq 1 ] &&
-        grep -Fq '/archive/refs/heads/main.tar.gz' "$temp_dir/upstream-install.sh" ||
+    # Use the stable bootstrap with the current fork scripts and start with a Reality inbound.
+    [ "$(grep -Fxc '    add hy2' "$temp_dir/upstream-install.sh")" -eq 1 ] ||
         fail '安装脚本与预期版本不符。'
-    sed \
-        -e 's~^    add hy2$~    add reality "$initial_reality_port" || exit_and_del_tmpdir~' \
-        -e "s~/archive/refs/heads/main.tar.gz~/archive/$release.tar.gz~" \
+    sed 's~^    add hy2$~    add reality "$initial_reality_port" || exit_and_del_tmpdir~' \
         "$temp_dir/upstream-install.sh" > "$temp_dir/install.sh"
     bash -n "$temp_dir/install.sh"
     printf '正在安装 %s，并创建 TCP %s 上的 VLESS+Reality 入站。\n' "$repo" "$port"
